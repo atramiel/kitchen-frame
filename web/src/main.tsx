@@ -189,13 +189,18 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // Events touching a given local day. All-day dates are YYYY-MM-DD with an exclusive end.
+// A timed event that started on an earlier day shows here only if it lasts past
+// 6 am, so a late game ending at 12:15 am stays on its own day.
+const CARRY_OVER_H = 6;
 function eventsOn(events: Event[], day: Date) {
-  const start = new Date(day), end = new Date(day);
+  const start = new Date(day), end = new Date(day), carry = new Date(day);
   end.setDate(end.getDate() + 1);
+  carry.setHours(CARRY_OVER_H);
   return events
     .filter((e) => {
       const s = e.allDay ? new Date(e.start + "T00:00") : new Date(e.start);
       const f = e.allDay ? new Date(e.end + "T00:00") : new Date(e.end);
+      if (!e.allDay && s < start) return f > carry;
       return s < end && (f > start || (+f === +s && s >= start));
     })
     // Small one-line events (all-day, birthdays) first, then by start time.
@@ -262,7 +267,7 @@ function Agenda({ data }: { data: Ambient }) {
               const t = timing(e, now);
               return (
                 <div class={`event${compact ? " compact" : ""}${t.cls}`} style={{ "--c": e.color }}>
-                  {!compact && <div class="when">{e.logo && <img class="logo" src={e.logo} alt="" />}{fmtTime(new Date(e.start))}{t.tag && <span class="tag">{t.tag}</span>}</div>}
+                  {!compact && <div class="when">{e.logo && <img class="logo" src={e.logo} alt="" />}{new Date(e.start) < day ? `until ${fmtTime(new Date(e.end))}` : fmtTime(new Date(e.start))}{t.tag && <span class="tag">{t.tag}</span>}</div>}
                   <div class="title">
                     {compact && e.logo ? <img class="logo" src={e.logo} alt="" /> : !e.logo && e.icon && <Marker name={e.icon} size={compact ? 20 : 26} />}
                     {e.title}
